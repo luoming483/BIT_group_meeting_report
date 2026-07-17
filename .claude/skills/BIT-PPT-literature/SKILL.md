@@ -65,29 +65,12 @@ PPT 画布 34cm×19cm。以 1.5cm 为页边距，可用区域 31cm×16cm（标�
 ```
 
 ```bash
-# Step 1: 虚线框分割
-officecli add "$OUT" "/slide[$SLIDE]" --type shape \
-  --prop preset=rect --prop fill=none --prop line=006C39:1:dash \
-  --prop x=1.5cm --prop y=3.5cm --prop width=13cm --prop height=13.5cm
-officecli add "$OUT" "/slide[$SLIDE]" --type shape \
-  --prop preset=rect --prop fill=none --prop line=006C39:1:dash \
-  --prop x=15.3cm --prop y=3.5cm --prop width=17cm --prop height=13.5cm
+# Step 1: 缩小文本框（左区和右区各自独立）
+# 注意：不要加空的虚线框占位！有内容的文本框本身就是视觉分区
 
-# Step 2: 缩小文本框
-officecli set "$OUT" "/slide[$SLIDE]/shape[@name='内容占位符 1']" \
-  --prop x=2cm --prop y=4cm --prop width=12cm --prop height=12.5cm
-
-# Step 3: 填入文字 + 标红关键词 ...
-
-# Step 4: 图片（★只设width，不设height★）
-officecli add "$OUT" "/slide[$SLIDE]" --type picture \
-  --prop src="..." --prop x=15.8cm --prop y=4cm --prop width=16cm
-
-# Step 5: 图注（图片下方）
-officecli add "$OUT" "/slide[$SLIDE]" --type shape \
-  --prop preset=rect --prop fill=none --prop line=none \
-  --prop x=15.8cm --prop y=... --prop width=16cm --prop height=1cm \
-  --prop text='图X: 论文原图描述' --prop size=9pt --prop color=3F3F3F
+# Step 2: 左区文本框 + 填入文字 ...
+# Step 3: 右区插入图片 ...
+# Step 4: 图注 + 结论色块
 ```
 
 #### 模式 2：上文下图（实验结果、数据展示）
@@ -108,18 +91,11 @@ officecli add "$OUT" "/slide[$SLIDE]" --type shape \
 ```
 
 ```bash
-# 分割框
-officecli add "$OUT" "/slide[$SLIDE]" --type shape \
-  --prop preset=rect --prop fill=none --prop line=006C39:1:dash \
-  --prop x=1.5cm --prop y=3.5cm --prop width=31cm --prop height=4.5cm
-officecli add "$OUT" "/slide[$SLIDE]" --type shape \
-  --prop preset=rect --prop fill=none --prop line=006C39:1:dash \
-  --prop x=1.5cm --prop y=8.5cm --prop width=31cm --prop height=8.5cm
-
-# 文字区
+# 文字区：用小文本框（不要空壳分割框！）
 officecli set "$OUT" "/slide[$SLIDE]/shape[@name='内容占位符 1']" \
-  --prop x=2cm --prop y=4cm --prop width=30cm --prop height=3.5cm
-# ... 填文字 ...
+  --prop width=0cm --prop height=0cm --prop text=""
+
+# ... 加独立小文本框 + 文字 ...
 
 # 结论色块
 officecli add "$OUT" "/slide[$SLIDE]" --type shape \
@@ -129,7 +105,6 @@ officecli add "$OUT" "/slide[$SLIDE]" --type shape \
   --prop size=10pt --prop bold=true --prop color=FF0000 --prop align=left
 
 # 图片（★防溢出：用height限高，width自动计算★）
-# 先根据原图宽高比判断：若width=30cm时height>8cm，则改设height=8cm让width自动缩小
 officecli add "$OUT" "/slide[$SLIDE]" --type picture \
   --prop src="..." --prop x=2cm --prop y=9cm --prop height=8cm
 ```
@@ -137,13 +112,10 @@ officecli add "$OUT" "/slide[$SLIDE]" --type picture \
 #### 模式 3：全宽文字（研究背景、总结展望）
 
 ```bash
-officecli add "$OUT" "/slide[$SLIDE]" --type shape \
-  --prop preset=rect --prop fill=none --prop line=006C39:1:dash \
-  --prop x=1.5cm --prop y=3.5cm --prop width=31cm --prop height=14cm
-
+# 直接用小文本框 + 结论色块，不画空壳分割框！
 officecli set "$OUT" "/slide[$SLIDE]/shape[@name='内容占位符 1']" \
-  --prop x=2.5cm --prop y=4.5cm --prop width=29cm --prop height=12cm
-# 4-5 条 bullet + 底部结论框
+  --prop width=0cm --prop height=0cm --prop text=""
+# 4-5 条独立小文本框 + 底部结论框
 ```
 
 #### 模式 4：双栏对比（优缺点、方法对比、消融实验）
@@ -337,13 +309,25 @@ doc = fitz.open(r"<PDF绝对路径>")
 out_dir = r"<PDF所在目录>/<PDF文件名>_images"
 os.makedirs(out_dir, exist_ok=True)
 
+# 获取每页尺寸（pt），用于过滤整页渲染图
+page_sizes = {}
+for i in range(doc.page_count):
+    rect = doc[i].rect
+    page_sizes[i] = (rect.width, rect.height)
+
 images_info = []
 for i in range(doc.page_count):
+    pw, ph = page_sizes[i]
     for j, img in enumerate(doc[i].get_images()):
         xref = img[0]
         base = doc.extract_image(xref)
         w, h = base["width"], base["height"]
+        # 跳过太小的图（<200px 是图标/logo）
         if w < 200 and h < 200:
+            continue
+        # ★ 跳过整页渲染图（宽/高超过页面的80%，是PDF渲染整页，非论文原图）★
+        if w > pw * 0.8 or h > ph * 0.8:
+            print(f"  [跳过] page{i+1}_fig{j+1}: {w}x{h} 疑似整页渲染图 (页面{pw:.0f}x{ph:.0f})")
             continue
         ext = base["ext"]
         name = f"page{i+1}_fig{j+1}_{w}x{h}.{ext}"
@@ -400,7 +384,7 @@ Python 路径：`/c/Users/shibaichuan/AppData/Local/Programs/Python/Python39/pyt
   1. <整体框架描述>
   2. <核心创新机制>
   3. <关键技术优势>
-- **框架总览图（Mermaid）**：如果论文原图不够清晰，必须用 Mermaid 自己画总览架构图。这是PPT最重要的视觉元素！
+- **框架总览图（Mermaid）**：如果论文原图不够清晰，必须用 Mermaid 自己画总览架构图。**这是PPT最重要的视觉元素！禁止简单线性A→B→C串流，必须包含 subgraph分组 + 并行分支 + 样式着色 + 反馈回路中至少3种。**
 - 有清晰原图时：原图放右侧 + Mermaid 可放备用
 - 图注: Fig.X: <图片描述>
 
@@ -512,9 +496,9 @@ SLIDE=2  # 当前内容页索引
 officecli set "$OUT" "/slide[$SLIDE]/shape[@name='文本框 9']" --prop text='1'
 officecli set "$OUT" "/slide[$SLIDE]/shape[@name='标题 8']" --prop text='研究背景与动机'
 
-# ★ 第1步：隐藏原始内容占位符（不删除，缩小到0） ★
+# ★ 第1步：隐藏原始内容占位符（清空文字 + 缩小到0，彻底隐藏）★
 officecli set "$OUT" "/slide[$SLIDE]/shape[@name='内容占位符 1']" \
-  --prop width=0cm --prop height=0cm
+  --prop width=0cm --prop height=0cm --prop text=""
 
 # ★ 第2步：添加独立小文本框（每个 2-3 行，浅灰底，精确位置不重叠）★
 # 模式1（左文右图）：3个小文本框在左侧，y 坐标依次排列
@@ -618,19 +602,98 @@ officecli add "$OUT" "/slide[$SLIDE]" --type shape \
 
 #### 3.6-alt 插入 Mermaid 框架图（推荐！方法页核心视觉元素）
 
-**如果论文没有清晰架构原图，或原图过于复杂/模糊，必须自己用 Mermaid 画总览框架图。** 这是观众理解方法的最重要视觉入口。节点文字简洁（≤15字符），用 `graph TD`（上到下）。
+**如果论文没有清晰架构原图，或原图过于复杂/模糊，必须自己用 Mermaid 画总览框架图。**
 
+**★ 禁止简单线性 A→B→C 串流图！必须包含以下至少 3 种元素：**
+
+| 元素 | 说明 | 示例 |
+|------|------|------|
+| **subgraph 分组** | 将相关模块归入逻辑组 | `subgraph 感知层` ... `end` |
+| **并行分支** | 多路并行处理 | `A --> B; A --> C; A --> D` |
+| **反馈回路** | 输出反馈到输入 | `F -->|反馈| A` |
+| **样式着色** | 关键节点用不同颜色 | `style X fill:#006C39,color:#fff` |
+| **不同节点形状** | 区分输入/处理/输出 | `[]` 矩形 `{}` 菱形 `(())` 圆形 |
+| **虚线/粗线** | 区分主数据流和辅助流 | `==>` 粗线 `-.->` 虚线 |
+
+**Bitgreen 配色方案：**
+- 输入/数据节点：`fill:#E8F5E9,color:#333`（浅绿底）
+- 核心算法节点：`fill:#006C39,color:#fff`（Bitgreen 实心底 + 白字）
+- 输出/结果节点：`fill:#F0F7F3,color:#006C39,stroke:#006C39`（浅绿底 + 绿框绿字）
+- 损失/优化节点：`fill:#FFE0E0,color:#CC0000`（浅红底，突出优化目标）
+- 子图背景：`fill:#FAFAFA,stroke:#006C39`
+
+**推荐布局：**
+- 横向为主 `graph LR`（适合流水线式）
+- 纵向为主 `graph TB`（适合分层架构）
+- 节点文字 ≤ 12 字符，用 `<br/>` 换行
+
+**示例 1：分层并行架构（graph TB + subgraph + 并行 + 样式）**
 ```bash
 officecli add "$OUT" "/slide[$SLIDE]" --type diagram \
-  --prop text='graph TD
-    A[Input: Trajectory Data] --> B[K-means Clustering]
-    B --> C[Driving Style: Aggressive/Moderate/Conservative]
-    A --> D[LSTM Encoder]
-    D --> E[Trajectory Prediction]
-    C --> F[Stackelberg Game Model]
+  --prop text='graph TB
+    subgraph 输入层[" 输入层 "]
+      A[V2V通信<br/>车辆状态共享]
+      B[高精地图<br/>车道几何信息]
+    end
+    subgraph 感知预测[" 感知与预测层 "]
+      C[交互特征提取]
+      D[LSTM编码器<br/>时序建模]
+      E[轨迹预测模块<br/>多模态输出]
+      A --> C
+      B --> C
+      C --> D
+      D --> E
+    end
+    subgraph 决策优化[" 决策与优化层 "]
+      F[代价函数设计<br/>安全+舒适+效率]
+      G[联盟博弈模型<br/>风格权重自适应]
+      H[MPC滚动优化<br/>约束条件:安全/舒适/执行器]
+      I{收敛?}
+    end
     E --> F
-    F --> G[Lane-Change Decision]' \
-  --prop x=12cm --prop y=5.5cm --prop width=12cm --prop height=7.5cm
+    F --> G
+    G --> H
+    H --> I
+    I -->|否,更新权重| F
+    I -->|是| J[最优决策输出]
+    J --> K[底层运动执行]
+    style A fill:#E8F5E9,color:#333
+    style B fill:#E8F5E9,color:#333
+    style G fill:#006C39,color:#fff
+    style H fill:#006C39,color:#fff
+    style F fill:#FFE0E0,color:#CC0000
+    style J fill:#F0F7F3,color:#006C39,stroke:#006C39
+    style I fill:#FFF9C4,color:#333' \
+  --prop x=3cm --prop y=3.5cm --prop width=28cm --prop height=13cm
+```
+
+**示例 2：横向数据流 + 分支对比（graph LR + 双分支并行 + 合并）**
+```bash
+officecli add "$OUT" "/slide[$SLIDE]" --type diagram \
+  --prop text='graph LR
+    A[原始轨迹数据] --> B[特征工程]
+    B --> C[驾驶风格聚类<br/>K-means++]
+    C --> D1[激进型<br/>权重: ωe≫ωs,ωc]
+    C --> D2[稳健型<br/>权重均衡]
+    C --> D3[保守型<br/>权重: ωs,ωc≫ωe]
+    D1 --> E[Stackelberg博弈<br/>AV-Led/AV-Fol模式]
+    D2 --> E
+    D3 --> E
+    E --> F{联盟形成}
+    F -->|满足个体理性| G[大联盟协同]
+    F -->|不满足| H[子联盟拆分]
+    G --> I[MPC最优控制]
+    H --> I
+    I --> J{碰撞风险?}
+    J -->|安全| K[执行换道]
+    J -->|危险| L[保持原车道]
+    L -.->|重新规划| E
+    style D1 fill:#FFE0E0,color:#CC0000
+    style D2 fill:#E8F5E9,color:#333
+    style D3 fill:#BBDEFB,color:#333
+    style E fill:#006C39,color:#fff
+    style K fill:#F0F7F3,color:#006C39,stroke:#006C39' \
+  --prop x=1.5cm --prop y=3.5cm --prop width=31cm --prop height=13cm
 ```
 
 #### 3.7 实验结果页：原图优先 或 Chart 备选
@@ -773,7 +836,7 @@ officecli close "$OUT"
 - [ ] **图片无溢出**：插入后验证 y+height < 18cm（给底部结论栏留至少 1cm 间距），模式2 底部设 height=8cm
 - [ ] **图文不重叠**：右区图片 y 起点 ≥ 文字最下方 textbox bottom + 0.5cm
 - [ ] **用小文本框拆分**：不用单个大内容占位符，拆为 2-4 个独立小 textbox 精确控制位置和边界
-- [ ] **有框架总览图**：如果论文没有清晰架构原图，必须用 Mermaid 自己画
+- [ ] **有框架总览图**：方法页必须有丰富 Mermaid 图（subgraph + 并行分支 + 样式着色，禁止简单线性串流）
 - [ ] 图片足够大（width ≥ 12cm），不与文字区重叠
 
 ### 禁止事项
@@ -790,10 +853,12 @@ officecli close "$OUT"
 10. **禁止** 关键术语和数据不加标红——读者抓不住重点
 11. **禁止** 模式2（上文下图）设 `width=30cm`——竖图/方图高度会溢出画布，必须设 `height=8cm`
 12. **禁止** 结论色块用绿色字体或小于 12pt——必须统一用红色 `FF0000` + `■` 方块前缀 + 12pt
-13. **禁止** 方法页没有框架总览图——如果论文原图不够清晰，必须自己用 Mermaid 画
+13. **禁止** 方法页没有框架总览图——如果论文原图不够清晰，必须自己用 Mermaid 画（必须含 subgraph/并行分支/样式着色/反馈回路中至少 3 种，禁止简单 A→B→C 串流）
 14. **禁止** 图片 bottom 超过 18cm——必须留至少 1cm 给底部结论栏
 15. **禁止** 图文重叠——右区图片 y 必须 > 所有文字 textbox 的 bottom + 0.5cm
 16. **禁止** 用单个超大内容占位符——必须拆分为 2-4 个小 textbox，每个精确设定位置和边界
+17. **禁止** 添加空壳形状（fill=none 且无文字的 rect）充当"分割框"——有内容的文本框本身就是视觉分区，空壳只会变成灰色干扰
+18. **禁止** 隐藏占位符时不清空文字——`width=0cm` 必须配合 `--prop text=""`，否则残留文字仍可见
 
 ---
 
@@ -813,12 +878,30 @@ officecli add "$OUT" '/slide[N]' --type shape \
 ```
 
 ### Mermaid 框架图（推荐！方法页核心视觉）
+
+**★ 禁止简单 A→B→C 串流图！必须包含 subgraph 分组 + 并行分支 + 样式着色。**
+
+Bitgreen 配色：输入 `#E8F5E9` | 核心算法 `#006C39` 白字 | 输出 `#F0F7F3` 绿框 | 优化目标 `#FFE0E0`
+
 ```bash
+# 丰富 Mermaid 骨架（填充论文具体内容）：
 officecli add "$OUT" '/slide[N]' --type diagram \
-  --prop text='graph TD
-    A[模块1] --> B[模块2]
-    B --> C[模块3]' \
-  --prop x=12cm --prop y=5.5cm --prop width=12cm --prop height=7.5cm
+  --prop text='graph TB
+    subgraph 输入[" 输入层 "]
+      A[数据1] --> B[特征]
+    end
+    subgraph 核心[" 核心方法层 "]
+      C[算法A] --> D[算法B]
+      D --> E{判定}
+    end
+    B --> C
+    E -->|分支1| F[输出1]
+    E -->|分支2| G[输出2]
+    E -.->|反馈| C
+    style C fill:#006C39,color:#fff
+    style D fill:#006C39,color:#fff
+    style F fill:#F0F7F3,color:#006C39,stroke:#006C39' \
+  --prop x=2cm --prop y=3.5cm --prop width=30cm --prop height=13cm
 ```
 
 ### Column 柱状图（实验结果，无原图时）

@@ -9,7 +9,7 @@ Claude Code 技能：读取学术论文 PDF，自动生成北京理工大学（B
 - 使用 BIT 学术答辩 PPT 模板（绿白配色、微软雅黑字体）
 - 支持论文原图自动插入（保持原始宽高比）
 - 支持 Mermaid 框架图、数据柱状图、公式文本框
-- 自动排版：虚线框分割、结论色块、关键词标红
+- 自动排版：小文本框精确分区、结论色块、关键词标红
 
 ## 安装
 
@@ -29,16 +29,18 @@ irm https://d.officecli.ai/install.ps1 | iex
 pip install pymupdf
 ```
 
-### 3. 配置 Claude Code Skill
+### 3. 获取技能文件
 
-将 `skills/BIT-PPT-literature/SKILL.md` 复制到你的 Claude Code skills 目录：
+克隆本仓库后，技能文件已位于 `.claude/skills/BIT-PPT-literature/SKILL.md`，在仓库目录内直接可用。
+
+如需全局使用（任意目录均可调用 `/BIT-PPT-literature`），复制到用户目录：
 
 ```bash
-# Windows
-copy skills\BIT-PPT-literature\SKILL.md %USERPROFILE%\.claude\skills\BIT-PPT-literature\SKILL.md
+# Windows (PowerShell)
+copy .claude\skills\BIT-PPT-literature\SKILL.md %USERPROFILE%\.claude\skills\BIT-PPT-literature\SKILL.md
 
 # macOS / Linux
-cp skills/BIT-PPT-literature/SKILL.md ~/.claude/skills/BIT-PPT-literature/SKILL.md
+cp .claude/skills/BIT-PPT-literature/SKILL.md ~/.claude/skills/BIT-PPT-literature/SKILL.md
 ```
 
 ### 4. 准备 BIT 模板
