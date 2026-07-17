@@ -65,8 +65,13 @@ PPT 画布 34cm×19cm。以 1.5cm 为页边距，可用区域 31cm×16cm（标�
 ```
 
 ```bash
-# Step 1: 缩小文本框（左区和右区各自独立）
-# 注意：不要加空的虚线框占位！有内容的文本框本身就是视觉分区
+# Step 1: 虚线框分区（BIT绿色虚线，划分左右区域）
+officecli add "$OUT" "/slide[$SLIDE]" --type shape \
+  --prop preset=rect --prop fill=none --prop line=006C39:1:dash \
+  --prop x=1.5cm --prop y=3.5cm --prop width=13cm --prop height=13.5cm
+officecli add "$OUT" "/slide[$SLIDE]" --type shape \
+  --prop preset=rect --prop fill=none --prop line=006C39:1:dash \
+  --prop x=15.3cm --prop y=3.5cm --prop width=17cm --prop height=13.5cm
 
 # Step 2: 左区文本框 + 填入文字 ...
 # Step 3: 右区插入图片 ...
@@ -91,7 +96,15 @@ PPT 画布 34cm×19cm。以 1.5cm 为页边距，可用区域 31cm×16cm（标�
 ```
 
 ```bash
-# 文字区：用小文本框（不要空壳分割框！）
+# 虚线框分区
+officecli add "$OUT" "/slide[$SLIDE]" --type shape \
+  --prop preset=rect --prop fill=none --prop line=006C39:1:dash \
+  --prop x=1.5cm --prop y=3.5cm --prop width=31cm --prop height=4.5cm
+officecli add "$OUT" "/slide[$SLIDE]" --type shape \
+  --prop preset=rect --prop fill=none --prop line=006C39:1:dash \
+  --prop x=1.5cm --prop y=8.5cm --prop width=31cm --prop height=8.5cm
+
+# 隐藏原始占位符
 officecli set "$OUT" "/slide[$SLIDE]/shape[@name='内容占位符 1']" \
   --prop width=0cm --prop height=0cm --prop text=""
 
@@ -112,7 +125,12 @@ officecli add "$OUT" "/slide[$SLIDE]" --type picture \
 #### 模式 3：全宽文字（研究背景、总结展望）
 
 ```bash
-# 直接用小文本框 + 结论色块，不画空壳分割框！
+# 虚线框分区
+officecli add "$OUT" "/slide[$SLIDE]" --type shape \
+  --prop preset=rect --prop fill=none --prop line=006C39:1:dash \
+  --prop x=1.5cm --prop y=3.5cm --prop width=31cm --prop height=14cm
+
+# 隐藏原始占位符
 officecli set "$OUT" "/slide[$SLIDE]/shape[@name='内容占位符 1']" \
   --prop width=0cm --prop height=0cm --prop text=""
 # 4-5 条独立小文本框 + 底部结论框
@@ -870,7 +888,7 @@ rm -rf "<PDF所在目录>/<PDF文件名>_images"
 14. **禁止** 图片 bottom 超过 18cm——必须留至少 1cm 给底部结论栏
 15. **禁止** 图文重叠——右区图片 y 必须 > 所有文字 textbox 的 bottom + 0.5cm
 16. **禁止** 用单个超大内容占位符——必须拆分为 2-4 个小 textbox，每个精确设定位置和边界
-17. **禁止** 添加空壳形状（fill=none 且无文字的 rect）充当"分割框"——有内容的文本框本身就是视觉分区，空壳只会变成灰色干扰
+17. **禁止** 添加无文字的空 textbox 占位——每个 textbox 必须有实际文字内容。但 BIT 绿色虚线分区框（`fill=none, line=006C39:1:dash`）是合法的视觉元素
 18. **禁止** 隐藏占位符时不清空文字——`width=0cm` 必须配合 `--prop text=""`，否则残留文字仍可见
 
 ---
