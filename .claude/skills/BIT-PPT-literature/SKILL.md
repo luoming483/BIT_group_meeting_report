@@ -814,7 +814,15 @@ officecli set "$OUT" "/slide[$LAST]/shape[@name='文本框 15']" \
 officecli close "$OUT"
 ```
 
-### Step 4: 报告结果
+### Step 4: 清理 + 报告结果
+
+**4.1 删除提取的图片目录**（PDF 图片已嵌入 PPT，不再需要）：
+
+```bash
+rm -rf "<PDF所在目录>/<PDF文件名>_images"
+```
+
+**4.2 报告结果**：
 
 告知用户输出路径、页数、每页内容摘要、使用的图片数。
 
