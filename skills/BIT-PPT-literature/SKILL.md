@@ -125,8 +125,8 @@ officecli set "$OUT" "/slide[$SLIDE]/shape[@name='内容占位符 1']" \
 officecli add "$OUT" "/slide[$SLIDE]" --type shape \
   --prop preset=rect --prop fill=F0F7F3 \
   --prop x=2cm --prop y=7.2cm --prop width=30cm --prop height=0.8cm \
-  --prop text='结论: 本文方法在XX指标上提升X%，证明了XX的有效性' \
-  --prop size=11pt --prop bold=true --prop color=006C39
+  --prop text='■ 结论：<一句话>' \
+  --prop size=10pt --prop bold=true --prop color=FF0000 --prop align=left
 
 # 图片（★防溢出：用height限高，width自动计算★）
 # 先根据原图宽高比判断：若width=30cm时height>8cm，则改设height=8cm让width自动缩小
@@ -245,12 +245,12 @@ officecli set "$OUT" "/slide[$SLIDE]/shape[-1]" \
 ```bash
 officecli add "$OUT" "/slide[$SLIDE]" --type shape \
   --prop preset=rect --prop fill=F0F7F3 \
-  --prop x=1.5cm --prop y=16.5cm --prop width=31cm --prop height=1cm
+  --prop x=1.5cm --prop y=16.5cm --prop width=31cm --prop height=1.2cm
 officecli set "$OUT" "/slide[$SLIDE]/shape[-1]" \
-  --prop text='■ 核心结论：<一句话概括，≤60字>' \
-  --prop size=11pt --prop bold=true --prop color=FF0000 --prop align=left
+  --prop text='■ 核心结论：<一句话概括，≤50字>' \
+  --prop size=12pt --prop bold=true --prop color=FF0000 --prop align=left
 ```
-> 结论色块统一规范：红色字体 `FF0000`、11pt、bold、左对齐、以 `■` 方块开头。所有正文页（背景、方法、结果、总结）都必须有。
+> 结论色块统一规范：红色字体 `FF0000`、**12pt**、bold、左对齐、以 `■` 方块开头。高度 1.2cm（不能太扁）。所有正文页（背景、方法、结果、总结）都必须有。
 
 **箭头**：
 ```bash
@@ -268,6 +268,58 @@ officecli add "$OUT" "/slide[$SLIDE]" --type shape \
 ```
 
 > 一个画面中矩形框 2-3 个、箭头 1-2 个、色块 1 个。用 BIT 绿统一色调。
+
+### 小文本框策略（替代单个大文本框）
+
+**问题**：一个大的 `内容占位符 1` 文本框难以精确控制，容易与图片区域重叠。
+
+**方案**：用多个独立的小 textbox shape 替代单一内容占位符，每个 box 承载 1-2 句话，灵活定位填充画面空白区。
+
+```bash
+# 不用内容占位符 1，改为添加多个小 textbox
+officecli add "$OUT" "/slide[$SLIDE]" --type shape \
+  --prop preset=rect --prop fill=F5F5F5 \
+  --prop x=2cm --prop y=4cm --prop width=12cm --prop height=3cm \
+  --prop text='要点一：<1-2句话描述>' \
+  --prop size=14pt --prop bold=true --prop color=333333
+
+officecli add "$OUT" "/slide[$SLIDE]" --type shape \
+  --prop preset=rect --prop fill=F5F5F5 \
+  --prop x=2cm --prop y=7.5cm --prop width=12cm --prop height=3cm \
+  --prop text='要点二：<1-2句话描述>' \
+  --prop size=14pt --prop bold=true --prop color=333333
+
+officecli add "$OUT" "/slide[$SLIDE]" --type shape \
+  --prop preset=rect --prop fill=F5F5F5 \
+  --prop x=2cm --prop y=11cm --prop width=12cm --prop height=3cm \
+  --prop text='要点三：<1-2句话描述>' \
+  --prop size=14pt --prop bold=true --prop color=333333
+```
+
+**使用原则**：
+- 每个小文本框 2-3 行文字，14pt bold，浅灰底 `F5F5F5`
+- 文本框之间间距 0.5cm
+- y 坐标从 4cm 开始，每个框间隔算出精确位置
+- 总高度不超过图片区域（模式1 不超过 14cm）
+- 这样没有"大文本框越界到图片区"的问题
+
+### 图文防重叠 & 图片防溢出
+
+**插入每张图片前必须验证**：
+
+```bash
+# 插入图片后立即检查
+officecli get "$OUT" "/slide[$SLIDE]" --depth 1 2>&1 | grep picture
+# 验证: y + height < 18cm 且 x + width < 32.5cm
+# 如果不满足 → 减小 width/height 直到满足
+```
+
+**铁律**：
+1. 右区图片 y 起点 = 文字最下方 textbox 的 bottom + 0.5cm（绝不等于文字起点 y）
+2. 右区图片 bottom（y + height）≤ 17cm（给结论栏留足空间）
+3. 全宽图片（模式2）：y=9cm, **设 height=8cm**（width 自动），bottom ≤ 17cm
+4. 结论栏在 y=16.5cm，图片必须在 y=16.5cm 之前结束
+5. 双图并排时：先算每张图的 max-height，两张图 y 起点对齐
 
 ---
 
@@ -451,7 +503,7 @@ officecli set "$OUT" '/slide[1]/shape[@name="文本占位符 3"]' \
 
 #### 3.5 填充内容页（含标红 + 结论框）
 
-**必须先缩小文本框！** 模板克隆后 `内容占位符 1` 宽度 24cm，不缩小会导致图文重叠。
+**★ 用小文本框替代单个大占位符 ★** 模板克隆后的 `内容占位符 1` 宽度 24cm 无法精确控制，必须拆分为独立小 textbox。
 
 ```bash
 SLIDE=2  # 当前内容页索引
@@ -460,45 +512,51 @@ SLIDE=2  # 当前内容页索引
 officecli set "$OUT" "/slide[$SLIDE]/shape[@name='文本框 9']" --prop text='1'
 officecli set "$OUT" "/slide[$SLIDE]/shape[@name='标题 8']" --prop text='研究背景与动机'
 
-# ★ 第1步：根据布局缩小文本框 ★
-# 模式3（全宽）: x=2.5cm width=29cm height=12cm
-# 模式1（左文右图）: x=2cm width=12cm height=12.5cm
-# 模式2（上文下图）: x=2cm width=30cm height=3.5cm
+# ★ 第1步：隐藏原始内容占位符（不删除，缩小到0） ★
 officecli set "$OUT" "/slide[$SLIDE]/shape[@name='内容占位符 1']" \
-  --prop x=2.5cm --prop y=4.5cm --prop width=29cm --prop height=12cm
+  --prop width=0cm --prop height=0cm
 
-# 第2步：设置正文（16pt + bold + 1.25x，每条≤50中文字）
-officecli set "$OUT" "/slide[$SLIDE]/shape[@name='内容占位符 1']" \
-  --prop size=16pt --prop bold=true \
-  --prop lineSpacing=1.25x \
-  --prop text='智能网联汽车(ICV)自主换道决策直接影响行车安全与交通效率，是混合交通的核心挑战\n现有方法分为规则驱动、数据驱动和博弈论三类，但均未同时解决预测-决策耦合与驾驶风格自适应问题\n本文提出结合轨迹预测的Stackelberg博弈模型，将AV建模为领导者、HV为跟随者，实现风格自适应换道决策\n实验表明：冲突率降低30%以上，驾驶舒适性提升40%（jerk降低），换道成功率提升至95%'
+# ★ 第2步：添加独立小文本框（每个 2-3 行，浅灰底，精确位置不重叠）★
+# 模式1（左文右图）：3个小文本框在左侧，y 坐标依次排列
+officecli add "$OUT" "/slide[$SLIDE]" --type shape \
+  --prop preset=rect --prop fill=F5F5F5 \
+  --prop x=2cm --prop y=4cm --prop width=12cm --prop height=3cm \
+  --prop text='要点一：智能网联汽车自主换道决策直接影响行车安全与交通效率，是混合交通核心难题\n现有方法分三类：规则驱动(僵化)、数据驱动(海量数据)、博弈论(未区分AV/HV角色)' \
+  --prop size=14pt --prop bold=true --prop color=333333
 
-# 第3步：激活bullet（list=bullet + level=0）
-officecli set "$OUT" "/slide[$SLIDE]/shape[@name='内容占位符 1']/paragraph[1]" \
-  --prop list=bullet --prop level=0
-officecli set "$OUT" "/slide[$SLIDE]/shape[@name='内容占位符 1']/paragraph[2]" \
-  --prop list=bullet --prop level=0
-officecli set "$OUT" "/slide[$SLIDE]/shape[@name='内容占位符 1']/paragraph[3]" \
-  --prop list=bullet --prop level=0
-officecli set "$OUT" "/slide[$SLIDE]/shape[@name='内容占位符 1']/paragraph[4]" \
-  --prop list=bullet --prop level=0
+officecli add "$OUT" "/slide[$SLIDE]" --type shape \
+  --prop preset=rect --prop fill=F5F5F5 \
+  --prop x=2cm --prop y=7.5cm --prop width=12cm --prop height=3cm \
+  --prop text='要点二：Stackelberg博弈采用"领导者-跟随者"架构\nAV作为Leader优先决策，HV根据驾驶风格后响应' \
+  --prop size=14pt --prop bold=true --prop color=333333
 
-# 第4步：关键文字标红（--find 匹配词 → --prop color=FF0000）
-officecli set "$OUT" "/slide[$SLIDE]/shape[@name='内容占位符 1']" \
-  --find 'Stackelberg博弈' --prop bold=true --prop color=FF0000
-officecli set "$OUT" "/slide[$SLIDE]/shape[@name='内容占位符 1']" \
-  --find '30%' --prop bold=true --prop color=FF0000
-officecli set "$OUT" "/slide[$SLIDE]/shape[@name='内容占位符 1']" \
-  --find '40%' --prop bold=true --prop color=FF0000
-officecli set "$OUT" "/slide[$SLIDE]/shape[@name='内容占位符 1']" \
-  --find '95%' --prop bold=true --prop color=FF0000
+officecli add "$OUT" "/slide[$SLIDE]" --type shape \
+  --prop preset=rect --prop fill=F5F5F5 \
+  --prop x=2cm --prop y=11cm --prop width=12cm --prop height=3cm \
+  --prop text='要点三：LSTM轨迹预测+K-means风格分类 + MPC+GA双层优化\n冲突率↓30%，jerk↓40%，换道成功率→95%' \
+  --prop size=14pt --prop bold=true --prop color=333333
 
-# 第5步（必须！每页都要）：添加结论色块（页面底部，红字+方块前缀）
+# 模式2（上文下图）：用小文本框替代大占位符
+officecli add "$OUT" "/slide[$SLIDE]" --type shape \
+  --prop preset=rect --prop fill=F5F5F5 \
+  --prop x=2cm --prop y=4cm --prop width=15cm --prop height=3.5cm \
+  --prop text='发现一：<描述>' --prop size=14pt --prop bold=true
+officecli add "$OUT" "/slide[$SLIDE]" --type shape \
+  --prop preset=rect --prop fill=F5F5F5 \
+  --prop x=17.5cm --prop y=4cm --prop width=15cm --prop height=3.5cm \
+  --prop text='发现二：<描述>' --prop size=14pt --prop bold=true
+
+# 第3步：关键文字标红（--find 匹配词 → --prop color=FF0000）
+for box_path in "/slide[$SLIDE]/shape[-3]" "/slide[$SLIDE]/shape[-2]" "/slide[$SLIDE]/shape[-1]"; do
+  officecli set "$OUT" "$box_path" --find '关键词' --prop bold=true --prop color=FF0000
+done
+
+# 第4步（必须！每页都要）：添加结论色块（12pt红字+方块前缀）
 officecli add "$OUT" "/slide[$SLIDE]" --type shape \
   --prop preset=rect --prop fill=F0F7F3 \
-  --prop x=1.5cm --prop y=16.5cm --prop width=31cm --prop height=1cm \
-  --prop text='■ 核心结论：Stackelberg博弈框架同时优化轨迹预测与换道决策，在多驾驶风格混合交通中实现安全与效率双提升' \
-  --prop size=11pt --prop bold=true --prop color=FF0000 --prop align=left
+  --prop x=1.5cm --prop y=16.5cm --prop width=31cm --prop height=1.2cm \
+  --prop text='■ 核心结论：<一句话，≤50字>' \
+  --prop size=12pt --prop bold=true --prop color=FF0000 --prop align=left
 ```
 
 **关键规则**：
@@ -516,10 +574,10 @@ officecli add "$OUT" "/slide[$SLIDE]" --type shape \
 - 不要整段标红，只标关键词/数字
 
 **结论色块指南**（必须！）：
-- 位置：页面底部 y=16.5cm，width=31cm，height=1cm
-- 格式：填充 `F0F7F3`（浅绿底），**文字 `FF0000`（红色）**，11pt bold，**左对齐**
+- 位置：页面底部 y=16.5cm，width=31cm，height=1.2cm
+- 格式：填充 `F0F7F3`（浅绿底），**文字 `FF0000`（红色）**，12pt bold，**左对齐**
 - **以 `■` 方块开头**，统一格式：`■ 核心结论/核心动机/框架要点/算法优势：<一句话>`
-- 内容：1句话概括本页核心结论，≤60中文字
+- 内容：1句话概括本页核心结论，≤50字
 - 背景/动机/方法/结果/总结页**必须**加结论色块
 
 #### 3.6 插入论文原图（★保持宽高比 + 图注★）
@@ -712,7 +770,9 @@ officecli close "$OUT"
 - [ ] 图片只设 `--prop width=`，**绝不设 height**（保持原始宽高比）
 - [ ] **每张图片下方有图注**（灰色9pt小字描述图片内容）
 - [ ] 画面四边都有元素，不留 > 3cm 空白区
-- [ ] **图片无溢出**：插入后验证 y+height < 18.5cm，模式2 底部设 height=8cm
+- [ ] **图片无溢出**：插入后验证 y+height < 18cm（给底部结论栏留至少 1cm 间距），模式2 底部设 height=8cm
+- [ ] **图文不重叠**：右区图片 y 起点 ≥ 文字最下方 textbox bottom + 0.5cm
+- [ ] **用小文本框拆分**：不用单个大内容占位符，拆为 2-4 个独立小 textbox 精确控制位置和边界
 - [ ] **有框架总览图**：如果论文没有清晰架构原图，必须用 Mermaid 自己画
 - [ ] 图片足够大（width ≥ 12cm），不与文字区重叠
 
@@ -729,8 +789,11 @@ officecli close "$OUT"
 9. **禁止** 照搬论文原文——必须提炼为简练短语
 10. **禁止** 关键术语和数据不加标红——读者抓不住重点
 11. **禁止** 模式2（上文下图）设 `width=30cm`——竖图/方图高度会溢出画布，必须设 `height=8cm`
-12. **禁止** 结论色块用绿色字体——必须统一用红色 `FF0000` + `■` 方块前缀
+12. **禁止** 结论色块用绿色字体或小于 12pt——必须统一用红色 `FF0000` + `■` 方块前缀 + 12pt
 13. **禁止** 方法页没有框架总览图——如果论文原图不够清晰，必须自己用 Mermaid 画
+14. **禁止** 图片 bottom 超过 18cm——必须留至少 1cm 给底部结论栏
+15. **禁止** 图文重叠——右区图片 y 必须 > 所有文字 textbox 的 bottom + 0.5cm
+16. **禁止** 用单个超大内容占位符——必须拆分为 2-4 个小 textbox，每个精确设定位置和边界
 
 ---
 
@@ -826,8 +889,8 @@ officecli set "OUT.pptx" "/slide[$S]/shape[@name='内容占位符 1']" \
 # 5. 结论色块（页面底部，红字+方块前缀，必须！）
 officecli add "OUT.pptx" "/slide[$S]" --type shape \
   --prop preset=rect --prop fill=F0F7F3 \
-  --prop x=1.5cm --prop y=16.5cm --prop width=31cm --prop height=1cm \
-  --prop text='■ 核心结论：<一句话概括>' --prop size=11pt --prop bold=true \
+  --prop x=1.5cm --prop y=16.5cm --prop width=31cm --prop height=1.2cm \
+  --prop text='■ 核心结论：<一句话概括>' --prop size=12pt --prop bold=true \
   --prop color=FF0000 --prop align=left
 # 6. 插入图片（横图设width，竖图设height，模式2必须设height=8cm）
 officecli add "OUT.pptx" "/slide[$S]" --type picture \
