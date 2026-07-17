@@ -325,9 +325,13 @@ for i in range(doc.page_count):
         # 跳过太小的图（<200px 是图标/logo）
         if w < 200 and h < 200:
             continue
-        # ★ 跳过整页渲染图（宽/高超过页面的80%，是PDF渲染整页，非论文原图）★
-        if w > pw * 0.8 or h > ph * 0.8:
-            print(f"  [跳过] page{i+1}_fig{j+1}: {w}x{h} 疑似整页渲染图 (页面{pw:.0f}x{ph:.0f})")
+        # ★ 跳过整页渲染图（宽高比接近页面 + 面积大，是PDF渲染整页，非论文原图）★
+        page_aspect = pw / ph if ph > 0 else 1.0
+        img_aspect = w / h if h > 0 else 1.0
+        aspect_match = abs(img_aspect - page_aspect) < 0.08
+        large_area = w * h > 2000000  # >2M 像素
+        if aspect_match and large_area:
+            print(f"  [跳过] page{i+1}_fig{j+1}: {w}x{h} 疑似整页渲染图 (页面宽高比{page_aspect:.2f})")
             continue
         ext = base["ext"]
         name = f"page{i+1}_fig{j+1}_{w}x{h}.{ext}"
@@ -492,8 +496,9 @@ officecli set "$OUT" '/slide[1]/shape[@name="文本占位符 3"]' \
 ```bash
 SLIDE=2  # 当前内容页索引
 
-# 设置编号和标题
-officecli set "$OUT" "/slide[$SLIDE]/shape[@name='文本框 9']" --prop text='1'
+# 设置编号和标题（★修复编号字体为微软雅黑，模板默认Century Gothic★）
+officecli set "$OUT" "/slide[$SLIDE]/shape[@name='文本框 9']" \
+  --prop text='1' --prop font=微软雅黑
 officecli set "$OUT" "/slide[$SLIDE]/shape[@name='标题 8']" --prop text='研究背景与动机'
 
 # ★ 第1步：隐藏原始内容占位符（清空文字 + 缩小到0，彻底隐藏）★
